@@ -1,0 +1,46 @@
+
+-- 1. Which product category generated the highest total revenue (after discounts)?
+SELECT
+    p.category,
+    ROUND(
+        SUM(oi.quantity * oi.unit_price * (1 - oi.discount_pct / 100)),
+        2
+    ) AS total_revenue
+FROM order_items oi
+JOIN products p
+    ON oi.product_id = p.product_id
+GROUP BY p.category
+ORDER BY total_revenue DESC
+LIMIT 1;
+
+-- 2. What is the profit margin per category, and which one is most profitable?
+
+SELECT
+    p.category,
+    ROUND(SUM(oi.quantity * oi.unit_price * (1 - oi.discount_pct / 100)), 2) AS total_revenue,
+    ROUND(SUM(oi.quantity * p.cost_price), 2) AS total_cost,
+    ROUND(
+        (SUM(oi.quantity * oi.unit_price * (1 - oi.discount_pct / 100))
+        - SUM(oi.quantity * p.cost_price))
+        / SUM(oi.quantity * oi.unit_price * (1 - oi.discount_pct / 100))
+        * 100,
+        2
+    ) AS profit_margin_pct
+FROM order_items oi
+JOIN products p
+    ON oi.product_id = p.product_id
+GROUP BY p.category
+ORDER BY profit_margin_pct DESC;
+
+--3.Which agent drove the most revenue across all their orders?
+SELECT 
+	a.agent_name,
+	ROUND(SUM(oi.quantity * oi.unit_price * (1-oi.discount_pct / 100)), 2) AS total_revenue
+FROM order_items oi
+JOIN orders o
+	 ON oi.order_id = o.order_id
+JOIN agents a
+	 ON o.agent_id = a.agent_id
+GROUP BY a.agent_name
+ORDER BY total_revenue DESC
+LIMIT 1;
