@@ -1,0 +1,102 @@
+SELECT * FROM agents;
+SELECT * FROM customers;
+SELECT * FROM order_items;
+SELECT * FROM orders;
+SELECT * FROM products;
+
+
+--to know the table names, schemas and data types
+SELECT 
+    table_name,
+    column_name,
+    data_type
+FROM information_schema.columns
+WHERE table_schema = 'public'
+  AND table_name IN ('agents', 'customers', 'order_items', 'orders', 'products')
+ORDER BY table_name, ordinal_position;
+
+-- to find the count of duplicate records by using CTE
+WITH cte as(
+	SELECT agent_name 
+	FROM agents a 
+	INNER JOIN customers c
+		ON c.agent_id = a.agent_id
+)
+SELECT agent_name, COUNT(*) AS total_counts
+FROM cte
+GROUP BY agent_name
+ORDER BY total_counts DESC;
+
+
+-- extracting year & month
+SELECT EXTRACT(YEAR FROM hire_date) AS year_date,
+	   to_char(hire_date, 'Mon') AS month,
+	   count(status) AS total_active_status
+FROM agents
+WHERE status = 'active'
+GROUP BY year_date, month
+ORDER BY total_active_status DESC;
+
+-- title: joins
+-- customer name for each order:
+SELECT customer_name, COUNT(*) as tc
+From customers c
+JOIN orders o
+ON c.customer_id = o.customer_id
+GROUP BY customer_name
+ORDER BY tc DESC;
+
+--Multiple chained lookups — customer, agent, product name on each order line item:
+SELECT 
+	oi.item_id,
+	c.customer_name,
+    a.agent_name,
+    p.product_name,
+    oi.quantity,
+    oi.unit_price AS sold_price,
+    p.unit_price AS catalog_price,
+    (oi.quantity * oi.unit_price) AS line_total
+FROM order_items oi
+JOIN orders o ON oi.order_id = o.order_id
+JOIN customers c ON c.customer_id = o.customer_id
+JOIN agents a ON o.agent_id = a.agent_id
+JOIN products p ON oi.product_id = p.product_id;
+
+
+-- catalog price for each order item, falling back to 0 if the product no longer exists in products:
+SELECT 
+	oi.item_id,
+	oi.product_id,
+	p.product_name,
+	p.unit_price
+FROM order_items oi
+LEFT JOIN products p
+ON oi.product_id = p.product_id
+WHERE p.unit_price IS NULL;
+
+
+-- title: coalesce usage
+SELECT 
+	item_id,
+	discount_pct,
+	COALESCE(discount_pct, 0) AS discount_pct_clean
+FROM order_items;
+
+--2. Using it inside a calculation — so a NULL discount doesn't break your final price math (NULL * anything = NULL in SQL, which is the usual trap):
+SELECT
+    item_id,
+    quantity,
+    unit_price,
+    ROUND(quantity * unit_price * (1 - COALESCE(discount_pct, 0) / 100.0),0) AS final_price
+FROM order_items;
+
+--3. Default label for a text column:
+SELECT 
+	oi.order_id,
+	COALESCE(o.payment_mode, 'unknown')
+FROM order_items oi
+JOIN orders o
+	ON oi.order_id = o.order_id;
+
+
+
